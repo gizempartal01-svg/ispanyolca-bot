@@ -1,5 +1,7 @@
 import os
 import requests
+from io import BytesIO
+from gtts import gTTS
 from datetime import datetime, timedelta, timezone
 
 TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
@@ -173,10 +175,54 @@ baslangic = datetime.strptime(BASLANGIC, "%Y-%m-%d").date()
 gun = max(1, (bugun - baslangic).days + 1)
 
 
-def gonder(metin):
+gonder(mesaj)
+
+
+def ispanyolca_kisim(satir):
+    # "hola (ola) = merhaba" -> "hola"
+    return satir.split(" (")[0].replace(" / ", ", ").strip()
+
+
+def ornek_ispanyolca(satir):
+    # "Hola, buenos días. = Merhaba." -> "Hola, buenos días."
+    return satir.split(" = ")[0].strip()
+
+
+def ses_uret(metinler, yavas_once=False):
+    ses = BytesIO()
+    for m in metinler:
+        sira = (True, False) if yavas_once else (False, True)
+        for yavas in sira:
+            gTTS(text=m, lang="es", tld="com.mx", slow=yavas).write_to_fp(ses)
+    ses.seek(0)
+    return ses
+
+
+def ses_gonder(ses, dosya_adi, baslik):
     r = requests.post(
-        f"https://api.telegram.org/bot{TOKEN}/sendMessage",
-        data={"chat_id": CHAT_ID, "text": metin[:4000]},
+        f"https://api.telegram.org/bot{TOKEN}/sendAudio",
+        data={"chat_id": CHAT_ID, "title": baslik, "performer": "İspanyolca"},
+        files={"audio": (dosya_adi, ses, "audio/mpeg")},
+    )
+    print(r.status_code, r.text[:200])
+    r.raise_for_status()
+
+
+try:
+    kelime_metinleri = [ispanyolca_kisim(k) for k in kelimeler]
+    ses_gonder(
+        ses_uret(kelime_metinleri),
+        f"gun{gun}_kelimeler.mp3",
+        f"Gün {gun}: kelimeler",
+    )
+    ornek_metinleri = [ornek_ispanyolca(o) for o in ornekler]
+    ses_gonder(
+        ses_uret(ornek_metinleri, yavas_once=True),
+        f"gun{gun}_ornekler.mp3",
+        f"Gün {gun}: örnek cümleler",
+    )
+except Exception as hata:
+    print("Ses gönderilemedi:", hata)
     )
     print(r.status_code, r.text[:200])
     r.raise_for_status()
