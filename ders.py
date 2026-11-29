@@ -3,6 +3,10 @@ import requests
 from io import BytesIO
 from gtts import gTTS
 from datetime import datetime, timedelta, timezone
+
+TOKEN = os.environ.get("TELEGRAM_TOKEN", "").strip()
+CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "").strip()
+
 # Programın başladığı gün (Gün 1)
 BASLANGIC = "2026-11-30"
 
@@ -164,15 +168,20 @@ DERSLER = [
      ["No hablo francés. = Fransızca konuşmam.", "Yo tampoco. = Ben de konuşmam."],
      "Olumsuzluk için fiilin önüne 'no' gelir: no como carne. Çift olumsuzluk normaldir: Nunca como carne = No como carne nunca. 🎉 30 günü tamamladın!"),
 ]
-tema, kelimeler, ornekler, gramer = DERSLER[gun - 1]
 
-mesaj = f"🇪🇸 Gün {gun}/{len(DERSLER)}: {tema}\n\n"
-mesaj += "📝 Günün 5 kelimesi\n"
-mesaj += "\n".join(f"{i + 1}) {k}" for i, k in enumerate(kelimeler))
-mesaj += "\n\n💬 Örnek cümleler\n" + "\n".join(f"• {o}" for o in ornekler)
-mesaj += f"\n\n📘 Dilbilgisi ipucu\n{gramer}"
+tr = timezone(timedelta(hours=3))
+bugun = datetime.now(tr).date()
+baslangic = datetime.strptime(BASLANGIC, "%Y-%m-%d").date()
+gun = max(1, (bugun - baslangic).days + 1)
 
-gonder(mesaj)
+
+def gonder(metin):
+    r = requests.post(
+        f"https://api.telegram.org/bot{TOKEN}/sendMessage",
+        data={"chat_id": CHAT_ID, "text": metin[:4000]},
+    )
+    print(r.status_code, r.text[:200])
+    r.raise_for_status()
 
 
 def ispanyolca_kisim(satir):
@@ -205,6 +214,23 @@ def ses_gonder(ses, dosya_adi, baslik):
     r.raise_for_status()
 
 
+if gun > len(DERSLER):
+    gonder(
+        "🎉 30 günlük başlangıç programını bitirdin! "
+        "Sıradaki seviye için programı birlikte genişletelim."
+    )
+    raise SystemExit
+
+tema, kelimeler, ornekler, gramer = DERSLER[gun - 1]
+
+mesaj = f"🇪🇸 Gün {gun}/{len(DERSLER)}: {tema}\n\n"
+mesaj += "📝 Günün 5 kelimesi\n"
+mesaj += "\n".join(f"{i + 1}) {k}" for i, k in enumerate(kelimeler))
+mesaj += "\n\n💬 Örnek cümleler\n" + "\n".join(f"• {o}" for o in ornekler)
+mesaj += f"\n\n📘 Dilbilgisi ipucu\n{gramer}"
+
+gonder(mesaj)
+
 try:
     kelime_metinleri = [ispanyolca_kisim(k) for k in kelimeler]
     ses_gonder(
@@ -220,5 +246,3 @@ try:
     )
 except Exception as hata:
     print("Ses gönderilemedi:", hata)
-
-
